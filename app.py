@@ -603,9 +603,9 @@ def render_qa_tab(retriever, generator):
     defaults = {
         "qa_query_text": "",
         "qa_submit_via_enter": False,
-        "qa_top_k": 5,
+        "qa_top_k": 7,
         "qa_show_diag": True,
-        "qa_answer_style": "Deep Dive",
+        "qa_answer_style": "Expert Report",
         "qa_use_memory": True,
         "qa_strict_mode": False,
         "qa_min_citations": 2,
@@ -672,7 +672,7 @@ def render_qa_tab(retriever, generator):
         st.caption("Press Enter to submit.")
         run_btn = st.button("✨ Ask", type="primary", use_container_width=True)
     with col2:
-        st.selectbox("Answer style", ["Concise", "Standard", "Deep Dive"], key="qa_answer_style")
+        st.selectbox("Answer style", ["Concise", "Standard", "Deep Dive", "Expert Report"], key="qa_answer_style")
         st.slider("Top-k retrieval", 3, 12, key="qa_top_k")
         st.toggle("Use conversation memory", key="qa_use_memory")
         st.toggle("Show retrieval diagnostics", key="qa_show_diag")
@@ -707,7 +707,7 @@ def render_qa_tab(retriever, generator):
         st.warning("Enter a question to generate an answer.")
 
     if run_requested and query:
-        style_map = {"Concise": "concise", "Standard": "standard", "Deep Dive": "deep"}
+        style_map = {"Concise": "concise", "Standard": "standard", "Deep Dive": "deep", "Expert Report": "expert"}
         selected_style = style_map.get(st.session_state.qa_answer_style, "standard")
         qa_history = st.session_state.qa_history
 
@@ -916,7 +916,7 @@ def render_qa_tab(retriever, generator):
             else:
                 st.caption("No conversation history yet.")
 
-    st.info("💡 Tip: keep 'Deep Dive' + general-knowledge fallback ON for fuller answers; use strict mode when you need fully grounded outputs only.")
+    st.info("💡 Tip: choose 'Expert Report' + general-knowledge fallback ON for detailed LLM-style answers; use strict mode only when you need evidence-only responses.")
 
 
 def render_rca_tab(retriever, generator, rca_engine):

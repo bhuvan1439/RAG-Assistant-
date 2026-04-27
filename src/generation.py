@@ -38,7 +38,7 @@ class GroundedGenerator:
         Args:
             query: User question
             contexts: Retrieved context chunks
-            response_style: concise | standard | deep
+            response_style: concise | standard | deep | expert
             strict_evidence: Enforce stricter evidence grounding in prompt
             min_citations: Minimum citation count expected in grounded answers
             allow_general_knowledge: Allow best-effort answer when retrieved evidence is weak
@@ -50,6 +50,7 @@ class GroundedGenerator:
             return self._mock_qa_response(
                 query,
                 contexts,
+                response_style=response_style,
                 min_citations=min_citations,
                 strict_evidence=strict_evidence,
                 allow_general_knowledge=allow_general_knowledge
@@ -83,6 +84,7 @@ class GroundedGenerator:
                 "You are a telecom RAN expert assistant. Answer only with retrieved context and citations. "
                 "If context is insufficient, say so. Respond in valid JSON format."
             )
+        generation_max_tokens = self._resolve_qa_max_tokens(response_style)
 
         try:
             response = self.client.chat.completions.create(
@@ -98,11 +100,12 @@ class GroundedGenerator:
                     }
                 ],
                 temperature=self.temperature,
-                max_tokens=self.max_tokens,
+                max_tokens=generation_max_tokens,
                 response_format={"type": "json_object"}
             )
 
             result = json.loads(response.choices[0].message.content)
+            result = self._normalize_qa_result(result, contexts)
 
             # Add metadata
             result["use_case"] = "qna"
@@ -119,6 +122,7 @@ class GroundedGenerator:
             return self._mock_qa_response(
                 query,
                 contexts,
+                response_style=response_style,
                 min_citations=min_citations,
                 strict_evidence=strict_evidence,
                 allow_general_knowledge=allow_general_knowledge
@@ -138,9 +142,18 @@ class GroundedGenerator:
 """
 
         style_instruction_map = {
-            "concise": "Keep the answer compact while still complete.",
-            "standard": "Provide a clear and well-structured technical explanation.",
-            "deep": "Provide a detailed expert-level explanation with technical depth and practical implications."
+            "concise": (
+                "Write a focused answer in roughly 120-180 words with only essential detail."
+            ),
+            "standard": (
+                "Write a practical technical answer in roughly 220-320 words with enough depth for implementation."
+            ),
+            "deep": (
+                "Write a detailed expert answer in roughly 350-550 words with mechanism, protocol behavior, KPI impact, and troubleshooting guidance."
+            ),
+            "expert": (
+                "Write an expert report in roughly 500-750 words with operational depth, trade-offs, risks, and a step-by-step action plan."
+            ),
         }
         style_instruction = style_instruction_map.get(response_style, style_instruction_map["standard"])
         strict_instruction = (
@@ -169,9 +182,13 @@ RULES:
 {general_knowledge_instruction}
 
 FORMAT:
-- Start with a short "Direct answer" paragraph
-- Then provide "Detailed explanation" in bullets
-- End with "Operational takeaway" in 1-2 bullets
+- Start with "Direct answer" (3-5 sentences)
+- Then provide "Detailed explanation" with subsections:
+  1) Mechanism and protocol behavior
+  2) Operational impact on key KPIs
+  3) Practical troubleshooting/optimization playbook
+- End with "Operational takeaway" (2-4 action bullets)
+- Include concrete telecom terms and procedures instead of generic wording
 
 RESPOND IN VALID JSON:
 {{
@@ -182,6 +199,48 @@ RESPOND IN VALID JSON:
 }}
 """
         return prompt
+
+    def _resolve_qa_max_tokens(self, response_style: str) -> int:
+        """Adjust generation budget by requested answer depth."""
+        style_budgets = {
+            "concise": 650,
+            "standard": 1000,
+            "deep": 1300,
+            "expert": 1600,
+        }
+        requested = style_budgets.get(response_style, style_budgets["standard"])
+        return max(self.max_tokens, requested)
+
+    def _normalize_qa_result(self, result: Dict[str, Any], contexts: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Normalize model JSON shape so UI rendering remains stable."""
+        normalized = dict(result) if isinstance(result, dict) else {}
+        if not isinstance(normalized.get("answer"), str):
+            normalized["answer"] = str(normalized.get("answer", ""))
+
+        citations = normalized.get("citations", [])
+        if isinstance(citations, str):
+            citations = [c.strip() for c in citations.split(",") if c.strip()]
+        elif not isinstance(citations, list):
+            citations = []
+        normalized["citations"] = [str(c) for c in citations]
+
+        confidence = normalized.get("confidence", 0.55)
+        try:
+            confidence_val = float(confidence)
+        except (TypeError, ValueError):
+            confidence_val = 0.55
+        normalized["confidence"] = min(max(confidence_val, 0.0), 1.0)
+
+        insufficient = normalized.get("insufficient_evidence", False)
+        if isinstance(insufficient, str):
+            insufficient = insufficient.strip().lower() in {"1", "true", "yes"}
+        normalized["insufficient_evidence"] = bool(insufficient)
+
+        # If the model omits citations but we have evidence, attach at least one citation.
+        if not normalized["citations"] and contexts and not normalized["insufficient_evidence"]:
+            normalized["citations"] = ["chunk 1"]
+
+        return normalized
 
     def generate_rca_response(self, symptoms: List[str], rule_candidates: List[Dict[str, Any]],
                               contexts: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -397,20 +456,29 @@ RESPOND IN VALID JSON:
 
     # Mock responses for testing without API
     def _mock_qa_response(self, query: str, contexts: List[Dict[str, Any]],
+                          response_style: str = "standard",
                           min_citations: int = 1,
                           strict_evidence: bool = False,
                           allow_general_knowledge: bool = True) -> Dict[str, Any]:
         """Mock Q&A response for testing"""
+        style_hint = {
+            "concise": "concise operational summary",
+            "standard": "structured technical explanation",
+            "deep": "deep-dive telecom analysis",
+            "expert": "expert-level engineering report",
+        }.get(response_style, "structured technical explanation")
+
         if not contexts:
             if allow_general_knowledge and not strict_evidence:
                 return {
                     "use_case": "qna",
                     "answer": (
-                        "**Direct answer:** Based on general telecom understanding, this topic is typically handled "
-                        "by standard RAN procedures. (General knowledge)\n\n"
+                        f"**Direct answer:** Below is a {style_hint} based on general telecom knowledge. "
+                        "(General knowledge)\n\n"
                         "**Detailed explanation:**\n"
                         "- Retrieved context did not provide enough evidence for a grounded answer.\n"
-                        "- A best-effort explanation is provided with lower confidence. (General knowledge)\n\n"
+                        "- A best-effort explanation is provided with lower confidence.\n"
+                        "- Validate exact parameter values and procedure steps against your vendor profile. (General knowledge)\n\n"
                         "**Operational takeaway:**\n"
                         "- Validate this answer against your internal standards/spec excerpts before execution."
                     ),
@@ -436,14 +504,15 @@ RESPOND IN VALID JSON:
         return {
             "use_case": "qna",
             "answer": (
-                f"**Direct answer:** Based on retrieved evidence [{mock_citations[0]}], this can be addressed via "
-                f"standard RAN guidance.\n\n"
+                f"**Direct answer:** Based on retrieved evidence [{mock_citations[0]}], this answer follows a "
+                f"{style_hint} grounded in available RAN references.\n\n"
                 "**Detailed explanation:**\n"
                 f"- Core context is available in {', '.join(mock_citations)}.\n"
                 f"- Query focus: {query[:90]}.\n"
-                "- Expand with implementation specifics after validating your site/vendor constraints.\n\n"
+                "- Translate this into vendor-specific procedures, KPI thresholds, and rollback conditions.\n\n"
                 "**Operational takeaway:**\n"
-                "- Use these grounded references as first diagnostic checkpoints."
+                "- Use these grounded references as first diagnostic checkpoints.\n"
+                "- Extend with lab validation before production rollout."
             ),
             "citations": mock_citations if contexts else [],
             "confidence": 0.62,
