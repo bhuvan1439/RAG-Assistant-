@@ -602,6 +602,7 @@ def render_qa_tab(retriever, generator):
 
     defaults = {
         "qa_query_text": "",
+        "qa_submit_via_enter": False,
         "qa_top_k": 5,
         "qa_show_diag": True,
         "qa_answer_style": "Deep Dive",
@@ -653,20 +654,28 @@ def render_qa_tab(retriever, generator):
         st.session_state.qa_query_text = "What KPI signals indicate cell congestion in RAN?"
         st.rerun()
 
+    def _set_qa_query(query_text: str, auto_submit: bool = False):
+        st.session_state.qa_query_text = query_text
+        st.session_state.qa_submit_via_enter = auto_submit
+
+    def _trigger_qa_submit():
+        st.session_state.qa_submit_via_enter = True
+
     col1, col2 = st.columns([3, 1])
     with col1:
-        st.text_area(
+        st.text_input(
             "Enter your question:",
             placeholder="e.g., What is the purpose of RRC reestablishment?",
-            height=120,
-            key="qa_query_text"
+            key="qa_query_text",
+            on_change=_trigger_qa_submit
         )
+        st.caption("Press Enter to submit.")
+        run_btn = st.button("✨ Ask", type="primary", use_container_width=True)
     with col2:
         st.selectbox("Answer style", ["Concise", "Standard", "Deep Dive"], key="qa_answer_style")
         st.slider("Top-k retrieval", 3, 12, key="qa_top_k")
         st.toggle("Use conversation memory", key="qa_use_memory")
         st.toggle("Show retrieval diagnostics", key="qa_show_diag")
-        run_btn = st.button("✨ Generate Answer", type="primary", use_container_width=True)
 
     with st.expander("🛠️ Advanced Q&A Controls"):
         left, right = st.columns(2)
@@ -689,11 +698,15 @@ def render_qa_tab(retriever, generator):
             st.slider("Minimum citations (strict mode)", 1, 4, key="qa_min_citations")
             st.toggle("Allow general-knowledge fallback", key="qa_allow_general_knowledge")
 
+    run_requested = run_btn or st.session_state.qa_submit_via_enter
+    if run_requested:
+        st.session_state.qa_submit_via_enter = False
+
     query = st.session_state.qa_query_text.strip()
-    if run_btn and not query:
+    if run_requested and not query:
         st.warning("Enter a question to generate an answer.")
 
-    if run_btn and query:
+    if run_requested and query:
         style_map = {"Concise": "concise", "Standard": "standard", "Deep Dive": "deep"}
         selected_style = style_map.get(st.session_state.qa_answer_style, "standard")
         qa_history = st.session_state.qa_history
@@ -872,9 +885,13 @@ def render_qa_tab(retriever, generator):
                 st.subheader("🧭 Suggested Follow-ups")
                 f_cols = st.columns(len(followups))
                 for i, suggestion in enumerate(followups):
-                    if f_cols[i].button(suggestion, key=f"qa_followup_{i}", use_container_width=True):
-                        st.session_state.qa_query_text = suggestion
-                        st.rerun()
+                    f_cols[i].button(
+                        suggestion,
+                        key=f"qa_followup_{i}",
+                        use_container_width=True,
+                        on_click=_set_qa_query,
+                        args=(suggestion, False),
+                    )
 
         with st.expander("🧠 Q&A Session Memory"):
             history = st.session_state.qa_history
