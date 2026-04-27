@@ -30,7 +30,8 @@ class GroundedGenerator:
     def generate_qa_response(self, query: str, contexts: List[Dict[str, Any]],
                              response_style: str = "standard",
                              strict_evidence: bool = False,
-                             min_citations: int = 1) -> Dict[str, Any]:
+                             min_citations: int = 1,
+                             allow_general_knowledge: bool = True) -> Dict[str, Any]:
         """
         Generate grounded Q&A response with citations
 
@@ -40,13 +41,18 @@ class GroundedGenerator:
             response_style: concise | standard | deep
             strict_evidence: Enforce stricter evidence grounding in prompt
             min_citations: Minimum citation count expected in grounded answers
+            allow_general_knowledge: Allow best-effort answer when retrieved evidence is weak
 
         Returns:
             Structured response with answer, citations, confidence
         """
         if not self.client:
             return self._mock_qa_response(
-                query, contexts, min_citations=min_citations, strict_evidence=strict_evidence
+                query,
+                contexts,
+                min_citations=min_citations,
+                strict_evidence=strict_evidence,
+                allow_general_knowledge=allow_general_knowledge
             )
 
         # Build prompt with contexts
@@ -55,8 +61,28 @@ class GroundedGenerator:
             contexts,
             response_style=response_style,
             strict_evidence=strict_evidence,
-            min_citations=min_citations
+            min_citations=min_citations,
+            allow_general_knowledge=allow_general_knowledge
         )
+
+        if strict_evidence:
+            system_content = (
+                "You are a telecom RAN expert assistant. Use ONLY the provided context. "
+                "If context is insufficient, explicitly say so. Cite evidence with [chunk N]. "
+                "Respond in valid JSON format."
+            )
+        elif allow_general_knowledge:
+            system_content = (
+                "You are a telecom RAN expert assistant. Prioritize the provided context and cite [chunk N]. "
+                "If retrieved evidence is insufficient, still provide a clear best-effort technical answer using "
+                "general telecom knowledge, and clearly mark uncited parts as (General knowledge). "
+                "Respond in valid JSON format."
+            )
+        else:
+            system_content = (
+                "You are a telecom RAN expert assistant. Answer only with retrieved context and citations. "
+                "If context is insufficient, say so. Respond in valid JSON format."
+            )
 
         try:
             response = self.client.chat.completions.create(
@@ -64,7 +90,7 @@ class GroundedGenerator:
                 messages=[
                     {
                         "role": "system",
-                        "content": "You are a telecom RAN expert assistant. Answer ONLY using the provided context. Cite evidence with [chunk N] markers. If context is insufficient, say 'Insufficient evidence in retrieved sources.' Respond in valid JSON format."
+                        "content": system_content
                     },
                     {
                         "role": "user",
@@ -84,19 +110,25 @@ class GroundedGenerator:
             result["insufficient_evidence"] = result.get("insufficient_evidence", False)
             result["response_style"] = response_style
             result["strict_evidence"] = strict_evidence
+            result["allow_general_knowledge"] = allow_general_knowledge
 
             return result
 
         except Exception as e:
             print(f"Generation error: {e}")
             return self._mock_qa_response(
-                query, contexts, min_citations=min_citations, strict_evidence=strict_evidence
+                query,
+                contexts,
+                min_citations=min_citations,
+                strict_evidence=strict_evidence,
+                allow_general_knowledge=allow_general_knowledge
             )
 
     def _build_qa_prompt(self, query: str, contexts: List[Dict[str, Any]],
                          response_style: str = "standard",
                          strict_evidence: bool = False,
-                         min_citations: int = 1) -> str:
+                         min_citations: int = 1,
+                         allow_general_knowledge: bool = True) -> str:
         """Build Q&A prompt with contexts"""
         context_text = ""
         for i, ctx in enumerate(contexts, 1):
@@ -106,9 +138,9 @@ class GroundedGenerator:
 """
 
         style_instruction_map = {
-            "concise": "Keep the answer compact (3-5 bullets or short paragraph).",
-            "standard": "Provide a balanced technical explanation.",
-            "deep": "Provide a deeper expert-level explanation with steps, assumptions, and implications."
+            "concise": "Keep the answer compact while still complete.",
+            "standard": "Provide a clear and well-structured technical explanation.",
+            "deep": "Provide a detailed expert-level explanation with technical depth and practical implications."
         }
         style_instruction = style_instruction_map.get(response_style, style_instruction_map["standard"])
         strict_instruction = (
@@ -116,6 +148,11 @@ class GroundedGenerator:
             "- Every major claim must be tied to a citation\n"
             "- Do not provide uncited technical claims\n"
         ) if strict_evidence else ""
+        general_knowledge_instruction = (
+            "- If retrieved evidence is insufficient, provide a best-effort answer using general telecom knowledge\n"
+            "- Explicitly mark uncited claims with '(General knowledge)'\n"
+            "- Keep grounded claims cited with [chunk N]\n"
+        ) if (allow_general_knowledge and not strict_evidence) else ""
 
         prompt = f"""You are a telecom RAN expert assistant.
 
@@ -125,16 +162,20 @@ CONTEXT (retrieved evidence):
 USER QUESTION: {query}
 
 RULES:
-- Answer ONLY using the context above
-- Cite evidence with [chunk N] markers after each claim
-- If context is insufficient, respond: "Insufficient evidence in retrieved sources."
-- Do not use outside knowledge
+- Use retrieved context as first priority
+- Cite evidence with [chunk N] markers after grounded claims
 - {style_instruction}
 {strict_instruction}
+{general_knowledge_instruction}
+
+FORMAT:
+- Start with a short "Direct answer" paragraph
+- Then provide "Detailed explanation" in bullets
+- End with "Operational takeaway" in 1-2 bullets
 
 RESPOND IN VALID JSON:
 {{
-    "answer": "your answer with [chunk N] citations",
+    "answer": "well-structured answer with citations and/or (General knowledge) markers",
     "citations": ["chunk 1", "chunk 2"],
     "confidence": 0.0-1.0,
     "insufficient_evidence": false
@@ -357,9 +398,29 @@ RESPOND IN VALID JSON:
     # Mock responses for testing without API
     def _mock_qa_response(self, query: str, contexts: List[Dict[str, Any]],
                           min_citations: int = 1,
-                          strict_evidence: bool = False) -> Dict[str, Any]:
+                          strict_evidence: bool = False,
+                          allow_general_knowledge: bool = True) -> Dict[str, Any]:
         """Mock Q&A response for testing"""
         if not contexts:
+            if allow_general_knowledge and not strict_evidence:
+                return {
+                    "use_case": "qna",
+                    "answer": (
+                        "**Direct answer:** Based on general telecom understanding, this topic is typically handled "
+                        "by standard RAN procedures. (General knowledge)\n\n"
+                        "**Detailed explanation:**\n"
+                        "- Retrieved context did not provide enough evidence for a grounded answer.\n"
+                        "- A best-effort explanation is provided with lower confidence. (General knowledge)\n\n"
+                        "**Operational takeaway:**\n"
+                        "- Validate this answer against your internal standards/spec excerpts before execution."
+                    ),
+                    "citations": [],
+                    "confidence": 0.45,
+                    "insufficient_evidence": True,
+                    "evidence": [],
+                    "strict_evidence": strict_evidence,
+                    "allow_general_knowledge": allow_general_knowledge
+                }
             return {
                 "use_case": "qna",
                 "answer": "Insufficient evidence in retrieved sources.",
@@ -367,18 +428,29 @@ RESPOND IN VALID JSON:
                 "confidence": 0.0,
                 "insufficient_evidence": True,
                 "evidence": [],
-                "strict_evidence": strict_evidence
+                "strict_evidence": strict_evidence,
+                "allow_general_knowledge": allow_general_knowledge
             }
 
         mock_citations = [f"chunk {i}" for i in range(1, min(max(min_citations, 1), len(contexts)) + 1)]
         return {
             "use_case": "qna",
-            "answer": f"Based on retrieved context [{mock_citations[0]}], {query[:50]}... [Mock response - configure Groq API for real answers]",
+            "answer": (
+                f"**Direct answer:** Based on retrieved evidence [{mock_citations[0]}], this can be addressed via "
+                f"standard RAN guidance.\n\n"
+                "**Detailed explanation:**\n"
+                f"- Core context is available in {', '.join(mock_citations)}.\n"
+                f"- Query focus: {query[:90]}.\n"
+                "- Expand with implementation specifics after validating your site/vendor constraints.\n\n"
+                "**Operational takeaway:**\n"
+                "- Use these grounded references as first diagnostic checkpoints."
+            ),
             "citations": mock_citations if contexts else [],
-            "confidence": 0.5,
+            "confidence": 0.62,
             "insufficient_evidence": False,
             "evidence": self._extract_evidence(contexts, mock_citations) if contexts else [],
-            "strict_evidence": strict_evidence
+            "strict_evidence": strict_evidence,
+            "allow_general_knowledge": allow_general_knowledge
         }
 
     def _mock_rca_response(self, symptoms: List[str], rule_candidates: List[Dict[str, Any]],

@@ -43,7 +43,7 @@ ROLLING_WINDOW = 20
 
 # LLM Generation Configuration
 TEMPERATURE = 0.1
-MAX_TOKENS = 600
+MAX_TOKENS = 900
 
 # RCA Configuration
 RCA_TOP_CAUSES = 3

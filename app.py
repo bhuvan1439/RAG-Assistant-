@@ -604,16 +604,18 @@ def render_qa_tab(retriever, generator):
         "qa_query_text": "",
         "qa_top_k": 5,
         "qa_show_diag": True,
-        "qa_answer_style": "Standard",
+        "qa_answer_style": "Deep Dive",
         "qa_use_memory": True,
         "qa_strict_mode": False,
         "qa_min_citations": 2,
+        "qa_allow_general_knowledge": True,
         "qa_topic_filters": [],
         "qa_source_filters": [],
         "qa_auto_followups": True,
         "qa_history": [],
         "qa_last_result": None,
         "qa_supports_advanced_api": True,
+        "qa_supports_general_fallback": True,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
@@ -685,6 +687,7 @@ def render_qa_tab(retriever, generator):
             )
             st.toggle("Strict evidence mode", key="qa_strict_mode")
             st.slider("Minimum citations (strict mode)", 1, 4, key="qa_min_citations")
+            st.toggle("Allow general-knowledge fallback", key="qa_allow_general_knowledge")
 
     query = st.session_state.qa_query_text.strip()
     if run_btn and not query:
@@ -726,24 +729,29 @@ def render_qa_tab(retriever, generator):
                 if retriever else []
             )
             supports_advanced_qa = False
+            supports_general_fallback = False
             try:
                 qa_params = inspect.signature(generator.generate_qa_response).parameters
                 supports_advanced_qa = all(
                     param in qa_params for param in ("response_style", "strict_evidence", "min_citations")
                 )
+                supports_general_fallback = "allow_general_knowledge" in qa_params
             except (TypeError, ValueError, AttributeError):
                 supports_advanced_qa = False
+                supports_general_fallback = False
 
             st.session_state.qa_supports_advanced_api = supports_advanced_qa
+            st.session_state.qa_supports_general_fallback = supports_general_fallback
 
             if supports_advanced_qa:
-                response = generator.generate_qa_response(
-                    effective_query,
-                    contexts,
-                    response_style=selected_style,
-                    strict_evidence=st.session_state.qa_strict_mode,
-                    min_citations=st.session_state.qa_min_citations,
-                )
+                advanced_kwargs = {
+                    "response_style": selected_style,
+                    "strict_evidence": st.session_state.qa_strict_mode,
+                    "min_citations": st.session_state.qa_min_citations,
+                }
+                if supports_general_fallback:
+                    advanced_kwargs["allow_general_knowledge"] = st.session_state.qa_allow_general_knowledge
+                response = generator.generate_qa_response(effective_query, contexts, **advanced_kwargs)
             else:
                 response = generator.generate_qa_response(effective_query, contexts)
             latency_sec = time.perf_counter() - start_time
@@ -774,12 +782,15 @@ def render_qa_tab(retriever, generator):
         response = result_bundle.get("response", {})
         contexts = result_bundle.get("contexts", [])
         latency_sec = float(result_bundle.get("latency_sec", 0.0))
+        answer_text = str(response.get("answer", "")).strip()
 
         st.subheader("Answer")
         if response.get("insufficient_evidence"):
             st.warning("⚠️ Insufficient evidence in retrieved sources.")
+            if answer_text:
+                st.markdown(answer_text)
         else:
-            st.write(response.get("answer", "No answer generated"))
+            st.markdown(answer_text or "No answer generated")
 
         confidence = float(response.get("confidence", 0.5))
         citation_count = len(response.get("citations", []))
@@ -797,6 +808,8 @@ def render_qa_tab(retriever, generator):
                 "Running with legacy Q&A generator API. Advanced controls (style/strict citations) "
                 "are temporarily bypassed. Use sidebar 'Clear Cache' or restart the app to refresh components."
             )
+        elif not st.session_state.qa_supports_general_fallback:
+            st.info("General-knowledge fallback is unavailable in legacy generator mode.")
 
         if st.session_state.qa_strict_mode and not response.get("insufficient_evidence") and citation_count < st.session_state.qa_min_citations:
             st.warning(
@@ -886,7 +899,7 @@ def render_qa_tab(retriever, generator):
             else:
                 st.caption("No conversation history yet.")
 
-    st.info("💡 Tip: use strict evidence mode for audit-grade answers and topic/source filters for precision retrieval.")
+    st.info("💡 Tip: keep 'Deep Dive' + general-knowledge fallback ON for fuller answers; use strict mode when you need fully grounded outputs only.")
 
 
 def render_rca_tab(retriever, generator, rca_engine):
