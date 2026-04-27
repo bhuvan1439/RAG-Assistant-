@@ -8,6 +8,7 @@ import os
 import sys
 import time
 import inspect
+import tempfile
 from pathlib import Path
 from datetime import datetime
 import pandas as pd
@@ -284,12 +285,23 @@ st.markdown("""
 def load_retriever():
     """Load retriever with caching"""
     chunks_path = Path("data/processed/chunks/chunks.jsonl")
-    index_path = Path("artifacts/index")
+    preferred_index_path = Path("artifacts/index")
+    fallback_index_path = Path(tempfile.gettempdir()) / "telecom-rag-index"
 
     if not chunks_path.exists():
         return None
 
     retriever = HybridRetriever(chunks_path=str(chunks_path))
+
+    try:
+        preferred_index_path.mkdir(parents=True, exist_ok=True)
+        probe_file = preferred_index_path / ".write_probe"
+        probe_file.write_text("ok", encoding="utf-8")
+        probe_file.unlink(missing_ok=True)
+        index_path = preferred_index_path
+    except Exception:
+        fallback_index_path.mkdir(parents=True, exist_ok=True)
+        index_path = fallback_index_path
 
     if index_path.exists() and (index_path / "faiss.index").exists():
         retriever.load_index(str(index_path))

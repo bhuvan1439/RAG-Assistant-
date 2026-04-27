@@ -93,6 +93,8 @@ class HybridRetriever:
         self.load_embedding_model()
 
         print("Building FAISS index...")
+        if not self.corpus_texts:
+            raise ValueError("Cannot build FAISS index: no corpus texts loaded")
 
         # Generate embeddings in batches
         batch_size = 64
@@ -121,29 +123,36 @@ class HybridRetriever:
 
         # Save if path provided
         if index_path:
-            self.save_index(index_path, embeddings_matrix)
+            saved = self.save_index(index_path, embeddings_matrix)
+            if not saved:
+                print("Warning: FAISS index save skipped due to filesystem restrictions.")
 
-    def save_index(self, index_path: str, embeddings_matrix: np.ndarray):
+    def save_index(self, index_path: str, embeddings_matrix: np.ndarray) -> bool:
         """Save index and metadata"""
-        path = Path(index_path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            path = Path(index_path)
+            path.mkdir(parents=True, exist_ok=True)
 
-        # Save FAISS index
-        faiss.write_index(self.faiss_index, str(path / "faiss.index"))
+            # Save FAISS index
+            faiss.write_index(self.faiss_index, str(path / "faiss.index"))
 
-        # Save metadata
-        metadata = {
-            "id_to_idx": self.id_to_idx,
-            "chunk_map": self.chunk_map,
-            "embeddings_shape": embeddings_matrix.shape
-        }
-        with open(path / "metadata.json", 'w') as f:
-            json.dump(metadata, f)
+            # Save metadata
+            metadata = {
+                "id_to_idx": self.id_to_idx,
+                "chunk_map": self.chunk_map,
+                "embeddings_shape": embeddings_matrix.shape
+            }
+            with open(path / "metadata.json", 'w') as f:
+                json.dump(metadata, f)
 
-        # Save embeddings for caching
-        np.save(path / "embeddings.npy", embeddings_matrix)
+            # Save embeddings for caching
+            np.save(path / "embeddings.npy", embeddings_matrix)
 
-        print(f"Index saved to {index_path}")
+            print(f"Index saved to {index_path}")
+            return True
+        except Exception as e:
+            print(f"Warning: Could not persist FAISS index at {index_path}: {e}")
+            return False
 
     def load_index(self, index_path: str):
         """Load pre-built index"""
