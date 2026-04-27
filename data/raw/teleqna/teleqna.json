@@ -1,0 +1,132 @@
+[
+  {
+    "id": "teleqna_001",
+    "question": "What is the purpose of RRC Reestablishment procedure in 5G NR?",
+    "options": {
+      "A": "To establish a new RRC connection from idle mode",
+      "B": "To resume SRB1 operation and re-activate security after radio link failure",
+      "C": "To reconfigure bearer parameters during connected mode",
+      "D": "To perform handover to another gNB"
+    },
+    "answer": "B",
+    "topic": "RRC",
+    "explanation": "RRC Reestablishment is used to resume SRB1 and re-activate security when RLF, HO failure, or RRC reconfig failure is detected."
+  },
+  {
+    "id": "teleqna_002",
+    "question": "Which layer is responsible for HARQ error correction in 5G NR?",
+    "options": {
+      "A": "RRC Layer",
+      "B": "PDCP Layer",
+      "C": "RLC Layer",
+      "D": "MAC Layer"
+    },
+    "answer": "D",
+    "topic": "MAC",
+    "explanation": "The MAC layer handles HARQ (Hybrid Automatic Repeat Request) for error correction."
+  },
+  {
+    "id": "teleqna_003",
+    "question": "What does BLER stand for in wireless communications?",
+    "options": {
+      "A": "Base Link Error Rate",
+      "B": "Block Error Rate",
+      "C": "Bearer Layer Error Ratio",
+      "D": "Bandwidth Limit Error Rate"
+    },
+    "answer": "B",
+    "topic": "PHY",
+    "explanation": "BLER (Block Error Rate) is the ratio of erroneous blocks to total transmitted blocks."
+  },
+  {
+    "id": "teleqna_004",
+    "question": "In O-RAN architecture, what does O-DU stand for?",
+    "options": {
+      "A": "Open Data Unit",
+      "B": "Operational Distributed Unit",
+      "C": "O-RAN Distributed Unit",
+      "D": "Orthogonal Division Unit"
+    },
+    "answer": "C",
+    "topic": "O-RAN",
+    "explanation": "O-DU (O-RAN Distributed Unit) handles baseband processing in the disaggregated RAN architecture."
+  },
+  {
+    "id": "teleqna_005",
+    "question": "Which RRC state allows fast transition to connected mode in 5G?",
+    "options": {
+      "A": "RRC_IDLE",
+      "B": "RRC_CONNECTED",
+      "C": "RRC_INACTIVE",
+      "D": "RRC_SUSPENDED"
+    },
+    "answer": "C",
+    "topic": "RRC",
+    "explanation": "RRC_INACTIVE state allows fast resume to CONNECTED while maintaining some idle-like characteristics."
+  },
+  {
+    "id": "teleqna_006",
+    "question": "What is the typical PRB utilization threshold for congestion detection?",
+    "options": {
+      "A": "50-60%",
+      "B": "70-80%",
+      "C": "80-90%",
+      "D": "95-100%"
+    },
+    "answer": "C",
+    "topic": "Optimization",
+    "explanation": "PRB utilization above 80-90% typically indicates cell congestion requiring attention."
+  },
+  {
+    "id": "teleqna_007",
+    "question": "Which interface connects O-RU and O-DU in O-RAN architecture?",
+    "options": {
+      "A": "E1 Interface",
+      "B": "F1 Interface",
+      "C": "Open Fronthaul Interface",
+      "D": "X2 Interface"
+    },
+    "answer": "C",
+    "topic": "O-RAN",
+    "explanation": "Open Fronthaul interface connects the O-RU (Radio Unit) and O-DU (Distributed Unit)."
+  },
+  {
+    "id": "teleqna_008",
+    "question": "What does CQI stand for in LTE/5G?",
+    "options": {
+      "A": "Channel Quality Indicator",
+      "B": "Carrier Quality Index",
+      "C": "Connection Quality Information",
+      "D": "Cell Quality Identifier"
+    },
+    "answer": "A",
+    "topic": "PHY",
+    "explanation": "CQI (Channel Quality Indicator) reports downlink channel quality to the gNB for scheduling decisions."
+  },
+  {
+    "id": "teleqna_009",
+    "question": "Which parameter is most critical for handover decision in 5G?",
+    "options": {
+      "A": "PRB Utilization",
+      "B": "RSRP/RSRQ measurements",
+      "C": "BLER",
+      "D": "Throughput"
+    },
+    "answer": "B",
+    "topic": "Mobility",
+    "explanation": "RSRP (Reference Signal Received Power) and RSRQ (Quality) are primary measurements for handover decisions."
+  },
+  {
+    "id": "teleqna_010",
+    "question": "What is the function of PDCP layer in 5G?",
+    "options": {
+      "A": "HARQ retransmissions",
+      "B": "Ciphering and header compression",
+      "C": "Segmentation and concatenation",
+      "D": "Scheduling"
+    },
+    "answer": "B",
+    "topic": "PDCP",
+    "explanation": "PDCP (Packet Data Convergence Protocol) handles ciphering, integrity protection, and header compression."
+  }
+]

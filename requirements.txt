@@ -1,0 +1,22 @@
+# Data Processing
+pandas
+numpy
+
+# Vector Search
+faiss-cpu
+rank-bm25
+sentence-transformers
+
+# LLM API
+groq
+
+# UI Framework
+streamlit
+plotly
+
+# Utilities
+python-dotenv
+pyyaml
+tiktoken
+scikit-learn
+tqdm

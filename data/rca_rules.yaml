@@ -1,0 +1,212 @@
+# RCA Rules for Telecom RAN
+# Each rule defines symptoms -> candidate cause mapping
+
+- rule_id: R001
+  if_symptoms: [high_prb_utilization, low_throughput]
+  candidate_cause: "Cell congestion / capacity saturation"
+  base_score: 0.85
+  diagnostic_checks:
+    - "Check active user count during peak hours"
+    - "Review scheduling policy configuration"
+    - "Evaluate carrier aggregation status"
+    - "Check PRB allocation per user"
+  suggested_actions:
+    - "Consider adding carrier capacity"
+    - "Review traffic steering policies"
+    - "Check for background traffic patterns"
+
+- rule_id: R002
+  if_symptoms: [high_bler, low_throughput]
+  candidate_cause: "Poor radio quality / interference"
+  base_score: 0.80
+  diagnostic_checks:
+    - "Check neighbor cell interference levels"
+    - "Verify antenna tilt and azimuth"
+    - "Review RSRQ/SINR distribution"
+    - "Check for external interference sources"
+  suggested_actions:
+    - "Perform interference scan"
+    - "Adjust antenna parameters"
+    - "Review power control settings"
+
+- rule_id: R003
+  if_symptoms: [high_handover_failure, rsrp_drop]
+  candidate_cause: "Mobility / coverage boundary issue"
+  base_score: 0.82
+  diagnostic_checks:
+    - "Audit neighbor relation list"
+    - "Check HO threshold parameters"
+    - "Verify coverage overlap between cells"
+    - "Review handover success rate trends"
+  suggested_actions:
+    - "Optimize handover parameters"
+    - "Update neighbor relations"
+    - "Check for coverage holes"
+
+- rule_id: R004
+  if_symptoms: [high_prb_utilization, high_bler]
+  candidate_cause: "Interference-limited cell"
+  base_score: 0.78
+  diagnostic_checks:
+    - "Check uplink interference levels"
+    - "Review adjacent channel interference"
+    - "Verify frequency planning"
+    - "Check for passive intermodulation"
+  suggested_actions:
+    - "Review frequency allocation"
+    - "Check for external interferers"
+    - "Consider interference coordination"
+
+- rule_id: R005
+  if_symptoms: [high_latency, high_packet_loss]
+  candidate_cause: "Backhaul transport issue"
+  base_score: 0.75
+  diagnostic_checks:
+    - "Check backhaul utilization"
+    - "Review transport error rates"
+    - "Verify QoS configuration"
+    - "Check for packet discards"
+  suggested_actions:
+    - "Review backhaul capacity"
+    - "Check transport equipment status"
+    - "Verify QoS markings"
+
+- rule_id: R006
+  if_symptoms: [rrc_setup_failure, high_prb_utilization]
+  candidate_cause: "RRC connection limit reached"
+  base_score: 0.72
+  diagnostic_checks:
+    - "Check RRC connection limit"
+    - "Review admission control settings"
+    - "Verify UE capacity limits"
+    - "Check for signaling storms"
+  suggested_actions:
+    - "Review RRC configuration"
+    - "Check for abnormal signaling"
+    - "Consider capacity expansion"
+
+- rule_id: R007
+  if_symptoms: [low_throughput, high_latency]
+  candidate_cause: "Core network bottleneck"
+  base_score: 0.68
+  diagnostic_checks:
+    - "Check S1 interface statistics"
+    - "Review core network latency"
+    - "Verify UPF/SGW load"
+    - "Check for congestion in core"
+  suggested_actions:
+    - "Coordinate with core team"
+    - "Review end-to-end path"
+    - "Check transport routing"
+
+- rule_id: R008
+  if_symptoms: [high_bler, high_handover_failure]
+  candidate_cause: "Radio link degradation"
+  base_score: 0.70
+  diagnostic_checks:
+    - "Check radio link failure rate"
+    - "Review coverage maps"
+    - "Verify power settings"
+    - "Check for hardware issues"
+  suggested_actions:
+    - "Perform drive test"
+    - "Check RF hardware"
+    - "Review power configuration"
+
+- rule_id: R009
+  if_symptoms: [high_prb_utilization]
+  candidate_cause: "High traffic demand"
+  base_score: 0.65
+  diagnostic_checks:
+    - "Check traffic trends"
+    - "Review subscriber count"
+    - "Verify application mix"
+    - "Check for traffic spikes"
+  suggested_actions:
+    - "Review capacity planning"
+    - "Consider load balancing"
+    - "Check for events causing spikes"
+
+- rule_id: R010
+  if_symptoms: [rsrp_drop, low_throughput]
+  candidate_cause: "Weak coverage area"
+  base_score: 0.73
+  diagnostic_checks:
+    - "Check RSRP distribution"
+    - "Review coverage predictions"
+    - "Verify antenna parameters"
+    - "Check for new obstructions"
+  suggested_actions:
+    - "Perform coverage optimization"
+    - "Consider small cell addition"
+    - "Review antenna tilt"
+
+- rule_id: R011
+  if_symptoms: [high_packet_loss]
+  candidate_cause: "Network congestion or equipment issue"
+  base_score: 0.60
+  diagnostic_checks:
+    - "Check buffer utilization"
+    - "Review error counters"
+    - "Verify link status"
+    - "Check for packet discards"
+  suggested_actions:
+    - "Review queue management"
+    - "Check equipment health"
+    - "Verify link capacity"
+
+- rule_id: R012
+  if_symptoms: [rrc_setup_failure]
+  candidate_cause: "RACH configuration issue"
+  base_score: 0.67
+  diagnostic_checks:
+    - "Check RACH configuration"
+    - "Review preamble detection"
+    - "Verify power ramping settings"
+    - "Check for RACH congestion"
+  suggested_actions:
+    - "Optimize RACH parameters"
+    - "Review coverage for RACH"
+    - "Check for interference"
+
+- rule_id: R013
+  if_symptoms: [high_handover_failure]
+  candidate_cause: "Handover parameter misconfiguration"
+  base_score: 0.71
+  diagnostic_checks:
+    - "Check A3/A5 offsets"
+    - "Review TTT settings"
+    - "Verify hysteresis values"
+    - "Check neighbor cell priorities"
+  suggested_actions:
+    - "Optimize HO parameters"
+    - "Review mobility robustness"
+    - "Check for ping-pong effects"
+
+- rule_id: R014
+  if_symptoms: [high_bler]
+  candidate_cause: "MCS selection issue or interference"
+  base_score: 0.64
+  diagnostic_checks:
+    - "Check CQI distribution"
+    - "Review MCS statistics"
+    - "Verify link adaptation"
+    - "Check for fast fading"
+  suggested_actions:
+    - "Review link adaptation algorithm"
+    - "Check for interference patterns"
+    - "Verify channel estimation"
+
+- rule_id: R015
+  if_symptoms: [high_latency, high_prb_utilization]
+  candidate_cause: "Scheduling delay due to congestion"
+  base_score: 0.69
+  diagnostic_checks:
+    - "Check scheduling statistics"
+    - "Review queue depths"
+    - "Verify priority handling"
+    - "Check for buffer bloat"
+  suggested_actions:
+    - "Review scheduler configuration"
+    - "Optimize QoS handling"
+    - "Check for scheduling fairness"

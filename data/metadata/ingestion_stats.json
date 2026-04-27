@@ -1,0 +1,11 @@
+{
+  "documents_processed": 14,
+  "chunks_created": 14,
+  "sources": {
+    "TeleQnA": 10,
+    "5G Architecture Overview": 1,
+    "RF Interference Guide": 1,
+    "Mobility Optimization Guide": 1,
+    "Capacity Planning Guide": 1
+  }
+}
